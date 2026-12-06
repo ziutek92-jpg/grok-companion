@@ -42,6 +42,27 @@ export default {
       Vary: 'Origin'
     };
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    // --- Pliki do obejrzenia z linku (KV GC_INBOX, klucz file:<losowy id>, wygasają po 30 dniach) ---
+    const pp = new URL(req.url).pathname;
+    if (pp.startsWith('/plik/')) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
+      const fid = pp.slice(6).split('/')[0];
+      const nf = () => new Response('Nie ma takiego pliku albo link wygasł.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      if (!/^[A-Za-z0-9_-]{16,64}$/.test(fid)) return nf();
+      const { value, metadata } = await env.GC_INBOX.getWithMetadata('file:' + fid, { type: 'arrayBuffer', cacheTtl: 3600 });
+      if (!value) return nf();
+      const total = value.byteLength;
+      const base = { 'Content-Type': metadata?.type || 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600', 'Content-Disposition': "inline; filename*=UTF-8''" + encodeURIComponent(metadata?.name || 'plik'), 'X-Content-Type-Options': 'nosniff' };
+      const m = /^bytes=(\d*)-(\d*)$/.exec((req.headers.get('Range') || '').trim());
+      if (m && (m[1] || m[2])) {
+        let start, end;
+        if (m[1]) { start = +m[1]; end = m[2] ? Math.min(+m[2], total - 1) : total - 1; }
+        else { start = Math.max(0, total - +m[2]); end = total - 1; }
+        if (start > end || start >= total) return new Response(null, { status: 416, headers: { ...base, 'Content-Range': 'bytes */' + total } });
+        return new Response(req.method === 'HEAD' ? null : value.slice(start, end + 1), { status: 206, headers: { ...base, 'Content-Range': 'bytes ' + start + '-' + end + '/' + total, 'Content-Length': String(end - start + 1) } });
+      }
+      return new Response(req.method === 'HEAD' ? null : value, { headers: { ...base, 'Content-Length': String(total) } });
+    }
     if (origin && origin !== allowed) return new Response('Forbidden', { status: 403, headers: cors });
 
     const url0 = new URL(req.url);
