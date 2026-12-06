@@ -2,8 +2,8 @@ import { uid } from './idb.js';
 
 const K = { settings: 'gc.settings', tiles: 'gc.tiles', prompts: 'gc.prompts', draft: 'gc.draft', seeded: 'gc.seeded.v1' };
 
-const read = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
-const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+export const read = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+export const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
 export const ACCENTS = {
   fiolet: ['#8b5cf6', '#ec4899'],
@@ -14,7 +14,8 @@ export const ACCENTS = {
   mono: ['#e5e7eb', '#9ca3af']
 };
 
-export const DEFAULT_SETTINGS = { accent: 'fiolet', target: 'grok', haptics: true, name: '' };
+export const DEFAULT_SYSTEM = 'Jesteś pomocnym asystentem. Odpowiadaj po polsku, zwięźle i konkretnie, używając Markdown, gdy poprawia to czytelność.';
+export const DEFAULT_SETTINGS = { accent: 'fiolet', target: 'app', haptics: true, name: '', perf: 'auto', system: DEFAULT_SYSTEM, enter: false };
 export const settings = {
   get: () => ({ ...DEFAULT_SETTINGS, ...read(K.settings, {}) }),
   set: (patch) => write(K.settings, { ...settings.get(), ...patch })
@@ -25,7 +26,8 @@ const DEFAULT_TILES = [
   { id: 't-grokx', label: 'Grok na X', sub: 'x.com/i/grok', url: 'https://x.com/i/grok', icon: 'message-circle', hue: 1 },
   { id: 't-imagine', label: 'Imagine', sub: 'obrazy i wideo', url: 'https://grok.com/imagine', icon: 'image', hue: 2 },
   { id: 't-x', label: 'X', sub: 'x.com', url: 'https://x.com', icon: 'globe', hue: 3 },
-  { id: 't-bot', label: 'Mój Grok Bot', sub: 'ustaw własny link', url: '', icon: 'cpu', hue: 4 }
+  { id: 't-bot', label: 'Mój Grok Bot', sub: 'ustaw własny link', url: '', icon: 'cpu', hue: 4 },
+  { id: 't-console', label: 'Konsola xAI', sub: 'klucze API, koszty', url: 'https://console.x.ai', icon: 'key', hue: 5 }
 ];
 export const tiles = {
   get: () => read(K.tiles, DEFAULT_TILES),
@@ -58,8 +60,11 @@ export const draft = {
   set: (v) => localStorage.setItem(K.draft, v)
 };
 
-export function exportAll(inbox) {
-  return JSON.stringify({ app: 'grok-companion', v: 1, settings: settings.get(), tiles: tiles.get(), prompts: prompts.get(), inbox: inbox.filter((i) => i.kind !== 'image') }, null, 2);
+/** Kopia zapasowa – bez kluczy API (celowo) i bez obrazów. */
+export function exportAll(inbox, chats) {
+  return JSON.stringify({ app: 'grok-companion', v: 2, settings: settings.get(), tiles: tiles.get(), prompts: prompts.get(),
+    inbox: inbox.filter((i) => i.kind !== 'image'),
+    chats: chats.map((c) => ({ ...c, messages: c.messages.map(({ images, ...m }) => m) })) }, null, 2);
 }
 export function importAll(json) {
   const d = JSON.parse(json);
@@ -70,5 +75,5 @@ export function importAll(json) {
   return d;
 }
 export function resetAll() {
-  Object.values(K).forEach((k) => localStorage.removeItem(k));
+  Object.keys(localStorage).filter((k) => k.startsWith('gc.')).forEach((k) => localStorage.removeItem(k));
 }

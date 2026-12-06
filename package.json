@@ -1,6 +1,6 @@
 {
   "name": "grok-companion",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "Grok Companion – mobilna aplikacja PWA ułatwiająca pracę z Grok / Grok Bot na telefonie",
@@ -16,5 +16,9 @@
     "vite-plugin-pwa": "^2.0.0",
     "workbox-precaching": "^7.4.1",
     "workbox-routing": "^7.4.1"
+  },
+  "dependencies": {
+    "dompurify": "^3.5.1",
+    "marked": "^18.4.0"
   }
 }

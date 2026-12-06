@@ -13,11 +13,11 @@ export default defineConfig({
       filename: 'sw.js',
       registerType: 'autoUpdate',
       injectRegister: false,
-      injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'] },
+      injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'], globIgnores: ['screens/**', 'icons/icon-512.png'] },
       manifest: {
         name: 'Grok Companion',
         short_name: 'Grok Companion',
-        description: 'Towarzysz Grok / Grok Bot na telefonie: skróty, biblioteka promptów, dyktowanie i skrzynka udostępniania.',
+        description: 'Czat z modelami Grok (API xAI) i innymi, skróty do Groka, biblioteka promptów, dyktowanie i skrzynka udostępniania.',
         lang: 'pl',
         start_url: base,
         scope: base,
@@ -33,9 +33,15 @@ export default defineConfig({
           { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ],
         shortcuts: [
+          { name: 'Nowy czat', short_name: 'Czat', url: base + '#/?new=1', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
           { name: 'Dyktuj prompt', short_name: 'Dyktuj', url: base + '#/compose?mic=1', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
           { name: 'Biblioteka promptów', short_name: 'Prompty', url: base + '#/prompts', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
           { name: 'Skrzynka', short_name: 'Skrzynka', url: base + '#/inbox', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] }
+        ],
+        screenshots: [
+          { src: 'screens/chat.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Czat z modelami Grok' },
+          { src: 'screens/home.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Skróty i szybkie akcje' },
+          { src: 'screens/prompts.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Biblioteka promptów' }
         ],
         share_target: {
           action: base + 'share-target',

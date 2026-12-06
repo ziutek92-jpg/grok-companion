@@ -1,36 +1,44 @@
 # ⚡ Grok Companion
 
-**Towarzysz Groka na Twoim telefonie** – piękna, szybka aplikacja PWA (instalowana prosto z przeglądarki), która ułatwia codzienną pracę z Grokiem / Grok Botem: skróty, biblioteka promptów, dyktowanie po polsku i skrzynka na treści udostępniane z innych aplikacji.
+**Czat z Grokiem prosto w aplikacji na telefonie** – piękna, szybka aplikacja PWA (instalowana z przeglądarki). Piszesz albo dyktujesz, a odpowiedź modelu Grok spływa na żywo – bez otwierania Groka. Do tego skróty, biblioteka promptów, dyktowanie po polsku i skrzynka na treści udostępniane z innych aplikacji.
 
 🔗 **Na żywo:** https://ziutek92-jpg.github.io/grok-companion/
 
-> Niezależny projekt społecznościowy – **nie jest** oficjalną aplikacją xAI. Nie ma backendu, kont ani kluczy API: wszystkie dane zostają na Twoim telefonie.
+> Niezależny projekt społecznościowy – **nie jest** oficjalną aplikacją xAI. Czat rozmawia z **modelami Grok przez API xAI** (Twoim prywatnym kluczem, płatność wg zużycia u xAI) – **nie** z asystentem Grok Bot. Aplikacja nie ma własnego serwera: dane i klucz zostają na telefonie.
 
-| Start | Prompty | Dyktuj | Skrzynka |
+| Czat | Odpowiedź (Markdown) | Połącz klucz | Ustawienia |
 |:--:|:--:|:--:|:--:|
-| ![Start](docs/screens/01-start.png) | ![Prompty](docs/screens/02-prompty.png) | ![Dyktuj](docs/screens/03-dyktuj.png) | ![Skrzynka](docs/screens/04-skrzynka.png) |
+| ![Czat](docs/screens-v2/04-czat-strumieniowanie.png) | ![Odpowiedź](docs/screens-v2/06-czat-odpowiedz-dol.png) | ![Klucz](docs/screens-v2/02-polacz-klucz.png) | ![Ustawienia](docs/screens-v2/10-ustawienia.png) |
 
-| Ustawienia | Inny akcent | Dół ekranu startowego | Edycja skrótów |
+| Historia rozmów | Model i instrukcja | Skróty | Prompty |
 |:--:|:--:|:--:|:--:|
-| ![Ustawienia](docs/screens/05-ustawienia.png) | ![Akcent](docs/screens/06-akcent-ocean.png) | ![Start dół](docs/screens/07-start-dol.png) | ![Skróty](docs/screens/08-edycja-skrotow.png) |
+| ![Historia](docs/screens-v2/07-historia.png) | ![Model](docs/screens-v2/08-model-instrukcja.png) | ![Skróty](docs/screens-v2/12-skroty.png) | ![Prompty](docs/screens-v2/11-prompty.png) |
+
+## Szybki start czatu (2 minuty)
+
+1. Wejdź na **[console.x.ai](https://console.x.ai)**, zaloguj się, doładuj konto i utwórz **klucz API** (zaczyna się od `xai-`). Warto od razu ustawić limit wydatków.
+2. Otwórz aplikację → **Połącz klucz API** → wklej klucz → **Testuj** → **Zapisz**.
+3. Pisz albo dyktuj 🎙️. Domyślny model: `grok-4.7` (można zmienić na `grok-4.3`, `grok-4.20-0309-non-reasoning` itd. albo pobrać listę przyciskiem ⟳).
+
+⚠️ **Klucz API** jest zapisany tylko w pamięci przeglądarki na tym telefonie i wysyłany wyłącznie bezpośrednio do dostawcy (`https://api.x.ai/v1`). Nie trafia do repozytorium ani na żaden serwer aplikacji. Każdy z dostępem do odblokowanego telefonu mógłby go jednak odczytać – dlatego możesz włączyć **PIN** (szyfrowanie AES-GCM, klucz z PBKDF2/250 000 iteracji, WebCrypto). Kopia zapasowa (eksport) nigdy nie zawiera kluczy.
 
 ## Funkcje
 
-- 🏠 **Pulpit** z dużymi kafelkami-skrótami (Grok, Grok na X, Imagine, X). Kafelek **„Mój Grok Bot”** możesz ustawić na własny link, a skróty dodawać i usuwać.
-- ⚡ **Szybkie pytanie**: wpisz pytanie → otwiera się Grok z gotowym zapytaniem (`grok.com/?q=…` albo `x.com/i/grok?text=…`). Tekst zawsze trafia też do schowka, na wypadek gdyby link nie wstawił go sam (bardzo długie prompty są tylko kopiowane).
-- 🔖 **Biblioteka promptów**: kategorie, wyszukiwarka, ulubione ⭐, kopiowanie, edycja, własne prompty (8 gotowych po polsku na start).
-- 🎙️ **Dyktowanie po polsku** (Web Speech API, `pl-PL`) w kompozytorze: dyktuj, popraw, wstaw prompt, wyślij do Groka, skopiuj albo zapisz jako prompt.
-- 📥 **Skrzynka**: na Androidzie (Chrome, po instalacji) pojawia się w menu **Udostępnij** – możesz przesłać tekst, link lub obraz z dowolnej aplikacji. Zawsze możesz też użyć „Wklej ze schowka”.
-- 📴 **Offline**: Service Worker + precache – aplikacja działa bez internetu (samo otwieranie Groka oczywiście wymaga sieci).
-- 🎨 **Wygląd**: ciemny motyw glassmorphism, animowane gradienty, 6 kolorów akcentu, wibracje przy dotyku, skróty na ikonie aplikacji (Dyktuj, Prompty, Skrzynka).
-- 💾 Eksport / import kopii zapasowej (JSON).
+- 💬 **Czat (pierwsza zakładka)**: odpowiedzi strumieniowane na żywo, Markdown (tabele, listy, kod z przyciskiem „Kopiuj”), podgląd „procesu myślenia” modeli rozumujących, **Stop** i **Wygeneruj ponownie**, edycja i ponowne wysłanie wiadomości, kopiowanie, wiele rozmów z historią, instrukcja systemowa (domyślna i per rozmowa), wstawianie zapisanych promptów, dyktowanie do pola wiadomości, **zdjęcia** dla modeli z obsługą obrazów (np. grok-4.7; zdjęcie jest zmniejszane na telefonie przed wysłaniem).
+- 🔌 **Wielu dostawców** (wszystko zgodne z OpenAI `/chat/completions`): xAI (Grok), OpenAI, OpenRouter, Groq, Mistral albo **własny adres** (np. lokalny serwer lub proxy). Przełączanie dostawcy i modelu w każdej rozmowie.
+- 🏠 **Skróty** do Groka, Grok na X, Imagine, X, konsoli xAI i Twojego Grok Bota (własny link).
+- 🔖 **Biblioteka promptów**: kategorie, wyszukiwarka, ulubione ⭐ (8 gotowych po polsku).
+- 🎙️ **Dyktowanie po polsku** (Web Speech API) w czacie i w kompozytorze dłuższych tekstów.
+- 📥 **Skrzynka**: na Androidzie aplikacja pojawia się w menu **Udostępnij** – tekst, link lub obraz trafia tutaj i jednym dotknięciem do czatu.
+- 📴 **Offline** (Service Worker), **instalacja** jak zwykła aplikacja, skróty na ikonie (Nowy czat, Dyktuj, Prompty, Skrzynka).
+- 🎨 Glassmorphism, 6 akcentów, tryb **Oszczędny** (automatycznie na słabszych telefonach: bez rozmycia i animacji tła).
 
 ### Co działa, a co nie (szczerze)
 
-- Aplikacja **nie loguje się** do Groka ani nie czyta Twoich rozmów – otwiera zwykłe linki. Czy otworzą się w aplikacji Grok czy w przeglądarce, zależy od telefonu.
-- Dyktowanie wymaga przeglądarki z Web Speech API (Chrome/Android, Safari/iOS) i zgody na mikrofon; Chrome korzysta z usługi rozpoznawania mowy Google.
-- **iOS** nie wspiera „Share Target” dla aplikacji webowych → tam używaj „Wklej ze schowka”.
-- Odczyt schowka wymaga zgody przeglądarki.
+- Czat = **API xAI** (modele Grok), nie aplikacja Grok ani Grok Bot – nie widzi Twoich rozmów z grok.com, nie ma ich pamięci ani wyszukiwania w sieci/X (API ma takie narzędzia osobno – na razie nieużywane).
+- `api.x.ai` **pozwala na zapytania z przeglądarki (CORS: `Access-Control-Allow-Origin: *`)** – sprawdzone; proxy nie jest potrzebne. Dla dostawców bez CORS jest opcjonalny mini-proxy: [`proxy/cloudflare-worker.js`](proxy/cloudflare-worker.js) (nie jest nigdzie wdrożony – wdrażasz sam, jeśli chcesz).
+- Chat Completions to w dokumentacji xAI endpoint oznaczony jako „legacy” (nowszy jest Responses API), ale działa i jest standardem zgodnym z innymi dostawcami – dlatego go używamy.
+- Dyktowanie wymaga przeglądarki z Web Speech API (Chrome/Android, Safari/iOS). iOS nie wspiera „Udostępnij do aplikacji webowej” – tam użyj „Wklej ze schowka”.
 
 ## Instalacja na telefonie
 
@@ -48,18 +56,23 @@ npm run preview
 
 Wdrożenie na GitHub Pages robi workflow `.github/workflows/deploy.yml` (push do `main`). Ścieżka bazowa: `/grok-companion/` (zmienna `BASE_PATH`).
 
-Stos: Vanilla JS + [Vite](https://github.com/vitejs/vite) + [vite-plugin-pwa](https://github.com/vite-pwa/vite-plugin-pwa) (Workbox) + ikony [Feather](https://github.com/feathericons/feather).
+Stos: Vanilla JS + [Vite](https://github.com/vitejs/vite) + [vite-plugin-pwa](https://github.com/vite-pwa/vite-plugin-pwa) (Workbox) + [marked](https://github.com/markedjs/marked) + [DOMPurify](https://github.com/cure53/DOMPurify) + ikony [Feather](https://github.com/feathericons/feather).
 
-## Użyte projekty open source (wszystkie MIT)
+Architektura: każdy ekran to osobny, leniwie ładowany moduł (`src/screens/*.js`), Markdown (marked + DOMPurify) dociągany dopiero przy pierwszej odpowiedzi, Service Worker rejestrowany po załadowaniu strony, tło z gradientów radialnych zamiast kosztownego `filter: blur`. Klient API: `src/llm.js` (SSE), dostawcy i szyfrowanie kluczy: `src/providers.js`.
+
+## Użyte projekty open source
 
 Licencje sprawdzone w repozytoriach przed użyciem – szczegóły w [THIRD_PARTY.md](THIRD_PARTY.md).
 
-- [feathericons/feather](https://github.com/feathericons/feather) – ikony
-- [vitejs/vite](https://github.com/vitejs/vite) – build
-- [vite-pwa/vite-plugin-pwa](https://github.com/vite-pwa/vite-plugin-pwa) – manifest i Service Worker
-- [GoogleChrome/workbox](https://github.com/GoogleChrome/workbox) – precache/routing
+- [markedjs/marked](https://github.com/markedjs/marked) – Markdown (MIT)
+- [cure53/DOMPurify](https://github.com/cure53/DOMPurify) – sanityzacja HTML (MPL-2.0 lub Apache-2.0)
 
-Rozważono też Lucide, ale jego licencja to ISC (tylko część ikon jest na MIT), więc dla zgodności z założeniem „MIT” użyto Feather.
+- [feathericons/feather](https://github.com/feathericons/feather) – ikony (MIT)
+- [vitejs/vite](https://github.com/vitejs/vite) – build (MIT)
+- [vite-pwa/vite-plugin-pwa](https://github.com/vite-pwa/vite-plugin-pwa) – manifest i Service Worker (MIT)
+- [GoogleChrome/workbox](https://github.com/GoogleChrome/workbox) – precache/routing (MIT)
+
+Rozważone i pominięte: Lucide (ISC), highlight.js / shiki (rozmiar), idb-keyval (zbędne).
 
 ## Licencja
 
