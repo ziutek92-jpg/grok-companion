@@ -77,12 +77,12 @@ function attHtml() {
 }
 async function render(q) {
   await ensureChat(q);
-  if (chat.messages.length) await mdReady(); else mdReady();
+  if (chat.messages.length) await mdReady(); // Markdown dociągany dopiero, gdy jest co renderować
   const p = provider();
   return `
   <header class="chat-top glass">
     <button class="round" data-act="chat-list" aria-label="Historia rozmów">${icon('list', 20)}</button>
-    <button class="model-pill" data-act="chat-model" aria-label="Model i instrukcja">
+    <button class="model-pill" data-act="chat-model" title="Model i instrukcja">
       <b>${esc(chat.title)}</b><small><span class="dot ${p ? 'ok' : ''}"></span>${p ? esc(p.name.split(' ')[0] + ' · ' + modelName()) : 'nie połączono'} ${icon('chevron-down', 12)}</small></button>
     <button class="round primary" data-act="chat-new" aria-label="Nowy czat">${icon('plus', 20)}</button>
   </header>
@@ -236,7 +236,6 @@ function mount() {
   };
   window.addEventListener('gc:pending', consumePending);
   consumePending();
-  if (!chat.messages.length) mdReady();
 }
 function unmount() { window.removeEventListener('gc:pending', consumePending); }
 

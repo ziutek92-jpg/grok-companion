@@ -3,10 +3,26 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const base = process.env.BASE_PATH || '/grok-companion/';
 
+// Wstawia CSS bezpośrednio do index.html (brak żądania blokującego renderowanie).
+const inlineCss = () => ({
+  name: 'inline-css', apply: 'build', enforce: 'post',
+  generateBundle(_, bundle) {
+    const html = bundle['index.html']; if (!html) return;
+    for (const [k, f] of Object.entries(bundle)) {
+      if (!k.endsWith('.css')) continue;
+      const tag = new RegExp(`<link rel="stylesheet"[^>]*href="[^"]*${f.fileName.replace(/[.]/g, '\\.')}"[^>]*>`);
+      if (!tag.test(html.source)) continue;
+      html.source = html.source.replace(tag, () => `<style>${f.source}</style>`);
+      // plik CSS zostaje w bundlu – leniwe moduły mogą go referencjonować przy preloadzie
+    }
+  }
+});
+
 export default defineConfig({
   base,
   build: { target: 'es2020' },
   plugins: [
+    inlineCss(),
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',

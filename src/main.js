@@ -1,10 +1,11 @@
 import './style.css';
 import { $, ACT, state, icon, buzz, applyAccent, applyPerf, stopDictation, parseHash, toast } from './core.js';
 import { listInbox, addInbox } from './idb.js';
+import chatScreen from './screens/chat.js'; // pierwszy ekran – bez dodatkowego żądania
 
 /* Ekrany ładowane leniwie (osobne pliki JS) – szybszy pierwszy start. */
 const ROUTES = {
-  '': { title: 'Czat', ic: 'message-square', load: () => import('./screens/chat.js') },
+  '': { title: 'Czat', ic: 'message-square', load: async () => ({ default: chatScreen }) },
   home: { title: 'Skróty', ic: 'grid', load: () => import('./screens/home.js') },
   prompts: { title: 'Prompty', ic: 'bookmark', load: () => import('./screens/prompts.js') },
   inbox: { title: 'Skrzynka', ic: 'inbox', load: () => import('./screens/inbox.js') },
@@ -36,9 +37,11 @@ export async function route() {
   current?.unmount?.();
   state.objectUrls.forEach(URL.revokeObjectURL); state.objectUrls = [];
   document.body.dataset.screen = path || 'chat';
-  view.classList.remove('in'); void view.offsetWidth;
-  view.innerHTML = await screen.render(q);
-  view.classList.add('in');
+  const html = await screen.render(q);
+  if (my !== seq) return;
+  view.classList.remove('in');
+  view.innerHTML = html;
+  requestAnimationFrame(() => view.classList.add('in'));
   current = screen;
   screen.mount?.(q);
   renderTabs(path);
