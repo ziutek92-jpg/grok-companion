@@ -1,5 +1,7 @@
 import { $, esc, icon, ACT, toast, state, ago, openSheet, askGrok, sendToChat, copy } from '../core.js';
 import { draft } from '../store.js';
+import { bot, sendToBot, BOT_OK } from '../bot.js';
+import { pin } from '../providers.js';
 import { addInbox, delInbox, clearInbox } from '../idb.js';
 
 const rerender = () => ACT.__route();
@@ -19,6 +21,7 @@ function render(q) {
       ${it.title ? `<h3>${esc(it.title)}</h3>` : ''}${body}
       <div class="row">
         ${it.kind !== 'image' ? `<button class="chip primary" data-act="i-ask" data-id="${it.id}">${icon('message-square', 14)} Do czatu</button>
+        <button class="chip" data-act="i-bot" data-id="${it.id}">${icon('cpu', 14)} Grok Bot</button>
         <button class="chip" data-act="i-web" data-id="${it.id}">${icon('external-link', 14)} Grok web</button>
         <button class="chip ghost" data-act="i-use" data-id="${it.id}" aria-label="Do kompozytora">${icon('edit-3', 14)}</button>
         <button class="chip ghost" data-act="i-copy" data-id="${it.id}" aria-label="Kopiuj">${icon('copy', 14)}</button>` :
@@ -58,6 +61,12 @@ export default {
     },
     'i-ask': (el) => sendToChat(itemText(findI(el.dataset.id)), false),
     'i-web': (el) => askGrok(itemText(findI(el.dataset.id)), true),
+    async 'i-bot'(el) {
+      if (!bot.ready()) { toast('Najpierw wklej sekret mostu w Ustawieniach → Grok Bot'); location.hash = '#/settings'; return; }
+      if (pin.enabled() && !pin.isUnlocked()) { const { askPin } = await import('./settings.js'); if (!(await askPin('unlock'))) return; }
+      try { const r = await sendToBot({ text: itemText(findI(el.dataset.id)), title: findI(el.dataset.id).title || 'Ze skrzynki', links: [findI(el.dataset.id).url].filter(Boolean) }); toast(r.queued ? 'Zapisano w kolejce (brak sieci). Odpowiedź pojawi się w czacie Grok Bota.' : BOT_OK); }
+      catch (e) { toast(e.message); }
+    },
     'i-use'(el) { draft.set(itemText(findI(el.dataset.id))); location.hash = '#/compose'; },
     async 'i-copy'(el) { toast((await copy(itemText(findI(el.dataset.id)))) ? 'Skopiowano' : 'Nie udało się skopiować'); },
     async 'i-del'(el) { await delInbox(el.dataset.id); rerender(); },

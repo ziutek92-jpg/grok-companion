@@ -22,7 +22,18 @@
 
 ⚠️ **Klucz API** jest zapisany tylko w pamięci przeglądarki na tym telefonie i wysyłany wyłącznie bezpośrednio do dostawcy (`https://api.x.ai/v1`). Nie trafia do repozytorium ani na żaden serwer aplikacji. Każdy z dostępem do odblokowanego telefonu mógłby go jednak odczytać – dlatego możesz włączyć **PIN** (szyfrowanie AES-GCM, klucz z PBKDF2/250 000 iteracji, WebCrypto). Kopia zapasowa (eksport) nigdy nie zawiera kluczy.
 
+## Most do Grok Bota
+
+Grok Bot nie ma publicznego API czatu. Aplikacja może jednak **wysłać tekst do Twojej rutyny** (webhook). **Odpowiedź pojawia się w czacie Grok Bota** (z powiadomieniem), nie w aplikacji.
+
+1. W Grok Bocie otwórz panel rutyny z wyzwalaczem webhook i skopiuj **adres** oraz **sekret**.
+2. W aplikacji: Ustawienia → **Grok Bot (most)** – adres jest już wstawiony, wklej sekret, zapisz.
+3. **Ważne:** webhook (`api2.cursor.sh`) **blokuje wywołania z przeglądarki (brak CORS)**. Żeby most działał na telefonie, wdróż [`proxy/cloudflare-worker.js`](proxy/cloudflare-worker.js) na swoim koncie Cloudflare i wklej adres Workera w pole „Proxy”.
+
+W czacie przełącznik **Czat API / Grok Bot** wybiera, dokąd idzie wiadomość. Ten sam przycisk jest w Dyktuj, w skrzynce i przy każdej wiadomości.
+
 ## Funkcje
+
 
 - 💬 **Czat (pierwsza zakładka)**: odpowiedzi strumieniowane na żywo, Markdown (tabele, listy, kod z przyciskiem „Kopiuj”), podgląd „procesu myślenia” modeli rozumujących, **Stop** i **Wygeneruj ponownie**, edycja i ponowne wysłanie wiadomości, kopiowanie, wiele rozmów z historią, instrukcja systemowa (domyślna i per rozmowa), wstawianie zapisanych promptów, dyktowanie do pola wiadomości, **zdjęcia** dla modeli z obsługą obrazów (np. grok-4.7; zdjęcie jest zmniejszane na telefonie przed wysłaniem).
 - 🔌 **Wielu dostawców** (wszystko zgodne z OpenAI `/chat/completions`): xAI (Grok), OpenAI, OpenRouter, Groq, Mistral albo **własny adres** (np. lokalny serwer lub proxy). Przełączanie dostawcy i modelu w każdej rozmowie.

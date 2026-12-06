@@ -1,4 +1,6 @@
 import { $, esc, icon, ACT, toast, SR, startDictation, stopDictation, isDictating, askGrok, sendToChat, copy, state, currentTarget, TARGETS } from '../core.js';
+import { bot, sendToBot, BOT_OK } from '../bot.js';
+import { pin } from '../providers.js';
 import { prompts, draft, settings } from '../store.js';
 import { addInbox, listInbox, uid } from '../idb.js';
 
@@ -21,6 +23,7 @@ function render() {
   <div class="dock">
     <button class="chip big primary" data-act="c-chat">${icon('message-square', 18)} Wyślij do czatu</button>
     <button class="chip big" data-act="c-web">${icon('external-link', 18)} ${esc(web.short)}</button>
+    <button class="chip big" data-act="c-bot">${icon('cpu', 18)} Grok Bot</button>
     <button class="chip big" data-act="c-copy">${icon('copy', 18)} Kopiuj</button>
     <button class="chip big" data-act="c-save">${icon('bookmark', 18)} Prompt</button>
   </div>
@@ -44,6 +47,13 @@ export default {
     mic() { if (isDictating()) { stopDictation(); micState(false); } else startDictation($('#ct'), micState); },
     'c-chat'() { if (!val().trim()) return toast('Najpierw coś napisz'); sendToChat(val(), true); },
     'c-web': () => askGrok(val(), true),
+    async 'c-bot'() {
+      if (!val().trim()) return toast('Najpierw coś napisz');
+      if (!bot.ready()) { toast('Najpierw wklej sekret mostu w Ustawieniach → Grok Bot'); location.hash = '#/settings'; return; }
+      if (pin.enabled() && !pin.isUnlocked()) { const { askPin } = await import('./settings.js'); if (!(await askPin('unlock'))) return; }
+      try { const r = await sendToBot({ text: val().trim(), title: 'Z kompozytora' }); toast(r.queued ? 'Zapisano w kolejce (brak sieci). Odpowiedź pojawi się w czacie Grok Bota.' : BOT_OK); }
+      catch (e) { toast(e.message); }
+    },
     async 'c-copy'() { if (!val().trim()) return toast('Nic do skopiowania'); toast((await copy(val())) ? 'Skopiowano' : 'Nie udało się skopiować'); },
     'c-clear'() { $('#ct').value = ''; $('#ct').dispatchEvent(new Event('input')); },
     'c-ins'(el) { const ta = $('#ct'); ta.value = prompts.get().find((p) => p.id === el.dataset.id).text + (ta.value ? '\n' + ta.value : ''); ta.dispatchEvent(new Event('input')); ta.focus(); },

@@ -1,6 +1,8 @@
 // Czat w aplikacji: rozmowa z modelami (domyślnie Grok przez API xAI) ze strumieniowaniem odpowiedzi.
 import { $, esc, icon, ACT, toast, buzz, openSheet, copy, ago, SR, startDictation, stopDictation, isDictating } from '../core.js';
 import { settings, prompts } from '../store.js';
+import { bot, sendToBot, BOT_OK } from '../bot.js';
+import { pin } from '../providers.js';
 import { uid, saveChat, getChat, listChats, delChat } from '../idb.js';
 import { providers, getKey } from '../providers.js';
 import { streamChat } from '../llm.js';
@@ -35,6 +37,7 @@ function aiInner(m, i, last) {
   const stop = m.stopped ? `<p class="muted small">Zatrzymano</p>` : '';
   const acts = m.streaming ? '' : `<div class="m-act">
       ${m.content ? `<button data-act="m-copy" data-i="${i}" aria-label="Kopiuj odpowiedź">${icon('copy', 15)}</button>` : ''}
+      ${m.content ? `<button data-act="m-bot" data-i="${i}" aria-label="Wyślij do Grok Bota">${icon('cpu', 15)}</button>` : ''}
       ${last ? `<button data-act="m-regen" aria-label="Wygeneruj ponownie">${icon('refresh-cw', 15)}</button>` : ''}
       <span class="m-model">${esc(m.model || '')}</span></div>`;
   return think + body + err + stop + acts;
@@ -43,7 +46,10 @@ function msgHtml(m, i, last) {
   if (m.role === 'user') {
     const imgs = (m.images || []).map((u) => `<img src="${u}" alt="Załączony obraz" class="m-img" loading="lazy" decoding="async" />`).join('');
     return `<div class="msg user"><div class="bubble">${imgs}${m.content ? `<p class="pre">${esc(m.content)}</p>` : ''}</div>
-      <div class="m-act r"><button data-act="m-copy" data-i="${i}" aria-label="Kopiuj wiadomość">${icon('copy', 14)}</button><button data-act="m-edit" data-i="${i}" aria-label="Edytuj i wyślij ponownie">${icon('edit-2', 14)}</button></div></div>`;
+      <div class="m-act r"><button data-act="m-copy" data-i="${i}" aria-label="Kopiuj wiadomość">${icon('copy', 14)}</button><button data-act="m-bot" data-i="${i}" aria-label="Wyślij do Grok Bota">${icon('cpu', 14)}</button><button data-act="m-edit" data-i="${i}" aria-label="Edytuj i wyślij ponownie">${icon('edit-2', 14)}</button></div></div>`;
+  }
+  if (m.role === 'bridge') {
+    return `<div class="msg bridge"><div class="bridge-note">${icon('cpu', 16)}<span>${esc(m.content)}</span></div></div>`;
   }
   return `<div class="msg ai" data-i="${i}"><div class="ai-av">${icon('zap', 16)}</div><div class="ai-body">${aiInner(m, i, last)}</div></div>`;
 }
@@ -89,10 +95,14 @@ async function render(q) {
   <div id="msgs" class="msgs" aria-live="polite">${messagesHtml()}</div>
   <form id="cbar" class="cbar glass" autocomplete="off">
     <div id="att" class="att">${attHtml()}</div>
+    <div class="dest-seg" role="group" aria-label="Dokąd wysłać">
+      <button type="button" class="${settings.get().dest !== 'bot' ? 'on' : ''}" data-act="dest" data-k="api">Czat API</button>
+      <button type="button" class="${settings.get().dest === 'bot' ? 'on' : ''}" data-act="dest" data-k="bot">Grok Bot</button>
+    </div>
     <div class="cb-row">
       <button type="button" class="cb-b" data-act="chat-prompts" aria-label="Wstaw zapisany prompt">${icon('bookmark', 20)}</button>
       <button type="button" class="cb-b ${p?.vision ? '' : 'hide'}" data-act="chat-attach" aria-label="Dołącz zdjęcie">${icon('paperclip', 20)}</button>
-      <textarea id="cin" rows="1" placeholder="Napisz do Groka…" aria-label="Wiadomość" enterkeyhint="${settings.get().enter ? 'send' : 'enter'}"></textarea>
+      <textarea id="cin" rows="1" placeholder="${settings.get().dest === 'bot' ? 'Napisz do Grok Bota…' : 'Napisz do Groka…'}" aria-label="Wiadomość" enterkeyhint="${settings.get().enter ? 'send' : 'enter'}"></textarea>
       <button type="button" class="cb-b ${SR ? '' : 'hide'}" id="cmic" data-act="chat-mic" aria-label="Dyktuj">${icon('mic', 20)}</button>
       <button type="submit" class="cb-send" id="csend" aria-label="Wyślij">${icon('send', 18)}</button>
     </div>
@@ -227,7 +237,8 @@ function mount() {
     const text = ta.value.trim(); if (!text && !attachments.length) return;
     const imgs = attachments.splice(0); $('#att').innerHTML = '';
     ta.value = ''; autosize(ta);
-    send(text, imgs);
+    if (settings.get().dest === 'bot') dispatchBot(text, imgs);
+    else send(text, imgs);
   };
   $('#cfile').onchange = async (e) => {
     const { shrinkImage } = await import('../image.js');
@@ -294,10 +305,38 @@ function insertPrompt(id) {
   ta.setSelectionRange(pr.text.length, pr.text.length);
 }
 
+
+async function dispatchBot(text, images = []) {
+  if (!bot.ready()) { toast('Najpierw wklej sekret mostu w Ustawieniach → Grok Bot'); location.hash = '#/settings'; return; }
+  if (pin.enabled() && !pin.isUnlocked()) { const { askPin } = await import('./settings.js'); if (!(await askPin('unlock'))) return; }
+  const links = [];
+  let body = text || '';
+  if (images.length) body = (body ? body + '\n\n' : '') + '(Dołączono obraz w aplikacji – most Grok Bota nie przesyła plików, tylko tę notatkę.)';
+  try {
+    const r = await sendToBot({ text: body || '(pusta wiadomość)', links });
+    chat.messages.push({ role: 'user', content: text, images, ts: Date.now() });
+    chat.messages.push({ role: 'bridge', content: r.queued ? ('Brak sieci – wiadomość czeka w kolejce. ' + BOT_OK) : BOT_OK, ts: Date.now() });
+    if (chat.title === 'Nowy czat') chat.title = (text || 'Do Grok Bota').replace(/\s+/g, ' ').slice(0, 48);
+    localStorage.setItem(CUR, chat.id);
+    await persist(); drawMessages();
+    toast(r.queued ? 'Zapisano w kolejce (brak sieci)' : 'Wysłano do Grok Bota');
+  } catch (e) { toast(e.message); }
+}
+
 export default {
   render, mount, unmount, keepScroll: true,
   actions: {
     'chat-setup': () => openSetup(),
+    dest(el) { settings.set({ dest: el.dataset.k }); ACT.__route(); },
+    async 'm-bot'(el) {
+      const m = chat.messages[+el.dataset.i]; if (!m?.content) return;
+      if (!bot.ready()) { toast('Najpierw wklej sekret mostu w Ustawieniach → Grok Bot'); location.hash = '#/settings'; return; }
+      if (pin.enabled() && !pin.isUnlocked()) { const { askPin } = await import('./settings.js'); if (!(await askPin('unlock'))) return; }
+      try {
+        const r = await sendToBot({ text: m.content, title: m.role === 'assistant' ? 'Odpowiedź z czatu API' : 'Wiadomość z czatu' });
+        toast(r.queued ? 'Zapisano w kolejce (brak sieci). Odpowiedź pojawi się w czacie Grok Bota.' : BOT_OK);
+      } catch (e) { toast(e.message); }
+    },
     'chat-new'() { if (isStreaming()) return toast('Poczekaj na koniec odpowiedzi lub zatrzymaj'); chat = newChat(); attachments = []; localStorage.removeItem(CUR); if (location.hash.replace(/^#\/?/, '') === '') ACT.__route(); else location.hash = '#/'; },
     'chat-list': () => historySheet(),
     'chat-model': () => modelSheet(),

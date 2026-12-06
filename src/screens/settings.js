@@ -2,6 +2,7 @@ import { $, esc, icon, ACT, toast, openSheet, applyAccent, applyPerf, isLowEnd, 
 import { settings, ACCENTS, exportAll, importAll, resetAll, DEFAULT_SYSTEM } from '../store.js';
 import { listInbox, clearInbox, listChats, clearChats } from '../idb.js';
 import { providers, PRESETS, pin, getKey, packKey, maskKey } from '../providers.js';
+import { bot, botSecret, sendToBot, DEFAULT_BOT_URL, CORS_HINT } from '../bot.js';
 import { listModels } from '../llm.js';
 
 const rerender = () => ACT.__route();
@@ -128,6 +129,16 @@ function render() {
         <button class="round" data-act="prov-edit" data-id="${p.id}" aria-label="Edytuj ${esc(p.name)}">${icon('edit-2', 16)}</button></div>`).join('')
       : `<p class="hint">Brak dostawcy. Dodaj klucz API xAI, aby rozmawiać z modelami Grok bezpośrednio w aplikacji.</p>`}
     <p class="hint">To czat z <b>modelami Grok przez API xAI</b> (lub innym dostawcą) – nie z asystentem Grok Bot.</p></section>
+  <section class="card glass" id="grokbot"><h3>Grok Bot (most)</h3>
+    <p class="hint">Wysyła treść do Twojej rutyny Grok Bota. <b>Odpowiedź pojawi się w czacie Grok Bota</b> (z powiadomieniem), nie w tej aplikacji. Adres i sekret skopiujesz z panelu rutyny. Sekret zostaje tylko na telefonie, jest objęty PIN-em i nie trafia do kopii zapasowej.</p>
+    <label class="block">Adres webhooka<input id="bot-url" value="${esc(bot.get().url || DEFAULT_BOT_URL)}" inputmode="url" autocapitalize="off" spellcheck="false" aria-label="Adres webhooka" /></label>
+    <label class="block">Sekret (Bearer)<div class="pw"><input id="bot-sec" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${bot.get().secret ? esc(maskKey({ key: bot.get().secret })) + ' (zostaw puste, by nie zmieniać)' : 'wklej sekret rutyny'}" aria-label="Sekret webhooka" />
+      <button type="button" class="round" data-act="bot-eye" aria-label="Pokaż sekret">${icon('eye', 18)}</button></div></label>
+    <label class="block">Proxy (opcjonalnie)<input id="bot-proxy" value="${esc(bot.get().proxy || '')}" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://…workers.dev" aria-label="Adres proxy" /></label>
+    <p class="hint">Webhook Grok Bota <b>nie pozwala na wywołania z przeglądarki (CORS)</b>. Wklej tu adres wdrożonego Workera z pliku <code>proxy/cloudflare-worker.js</code> – bez niego wysyłanie z telefonu się nie uda.</p>
+    <p id="bot-stat" class="hint"></p>
+    <div class="row"><button class="chip" data-act="bot-save">${icon('save', 14)} Zapisz most</button>
+      <button class="chip" data-act="bot-test">${icon('zap', 14)} Testuj</button></div></section>
   <section class="card glass"><h3>Bezpieczeństwo kluczy</h3>
     <div class="row spread"><div><b class="small">PIN do kluczy API</b><p class="hint">${pin.enabled() ? (pin.isUnlocked() ? 'Włączony · odblokowany' : 'Włączony · zablokowany') : 'Wyłączony – klucze zapisane bez szyfrowania'}</p></div>
       <button class="switch ${pin.enabled() ? 'on' : ''}" data-act="pin-toggle" aria-label="PIN"><i></i></button></div>
@@ -169,6 +180,29 @@ async function ensureUnlocked() { return !pin.enabled() || pin.isUnlocked() || a
 export default {
   render, mount,
   actions: {
+    async 'bot-save'() {
+      if (!(await ensureUnlocked())) return;
+      try {
+        const url = $('#bot-url').value.trim(), proxy = $('#bot-proxy').value.trim(), raw = $('#bot-sec').value.trim();
+        const patch = { url: url || DEFAULT_BOT_URL, proxy };
+        if (raw) patch.secret = await packKey(raw);
+        bot.set(patch); toast('Zapisano ustawienia mostu'); rerender();
+      } catch (e) { toast(e.message === 'LOCKED' ? 'Najpierw odblokuj PIN' : e.message); }
+    },
+    'bot-eye'() { const i = $('#bot-sec'); if (i) i.type = i.type === 'password' ? 'text' : 'password'; },
+    async 'bot-test'() {
+      if (!(await ensureUnlocked())) return;
+      const st = $('#bot-stat'); const say = (t, ok) => { if (st) { st.textContent = t; st.className = 'hint ' + (ok === true ? 'ok' : ok === false ? 'bad' : ''); } };
+      try {
+        const raw = $('#bot-sec')?.value.trim();
+        if (raw) bot.set({ url: $('#bot-url').value.trim() || DEFAULT_BOT_URL, proxy: $('#bot-proxy').value.trim(), secret: await packKey(raw) });
+        else { bot.set({ url: $('#bot-url').value.trim() || DEFAULT_BOT_URL, proxy: $('#bot-proxy').value.trim() }); }
+        if (!bot.ready()) return say('Najpierw wklej i zapisz sekret.', false);
+        say('Wysyłam test…');
+        await sendToBot({ text: 'TEST z ustawień Grok Companion – sprawdzenie mostu, zignoruj jeśli powtórka.' }, { test: true });
+        say('Most przyjął test. Odpowiedź pojawi się w czacie Grok Bota, nie tutaj.', true);
+      } catch (e) { say(e.message === 'LOCKED' ? 'Najpierw odblokuj PIN' : e.message, false); }
+    },
     'prov-add': async () => { if (await ensureUnlocked()) providerSheet(); },
     'prov-edit': async (el) => { if (await ensureUnlocked()) providerSheet(providers.get(el.dataset.id)); },
     'prov-use'(el) { providers.setActive(el.dataset.id); toast('Aktywny: ' + providers.get(el.dataset.id).name); rerender(); },

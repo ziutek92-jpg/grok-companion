@@ -58,13 +58,19 @@ export const pin = {
     const k = await derive(p, salt);
     const d = data();
     for (const pr of d.list) if (pr.key && pr.key.plain !== undefined) pr.key = { box: await seal(k, pr.key.plain) };
-    save(d); write(KPIN, { salt: b64(salt), check: await seal(k, 'ok') }); unlocked = k;
+    save(d);
+    const bot = read('gc.bot', null);
+    if (bot?.secret?.plain !== undefined) { bot.secret = { box: await seal(k, bot.secret.plain) }; write('gc.bot', bot); }
+    write(KPIN, { salt: b64(salt), check: await seal(k, 'ok') }); unlocked = k;
   },
   async disable() {
     if (!unlocked) throw new Error('LOCKED');
     const d = data();
     for (const pr of d.list) if (pr.key && pr.key.box) pr.key = { plain: await open(unlocked, pr.key.box) };
-    save(d); localStorage.removeItem(KPIN); unlocked = null;
+    save(d);
+    const bot = read('gc.bot', null);
+    if (bot?.secret?.box) { bot.secret = { plain: await open(unlocked, bot.secret.box) }; write('gc.bot', bot); }
+    localStorage.removeItem(KPIN); unlocked = null;
   }
 };
 

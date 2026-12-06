@@ -15,7 +15,7 @@ export const ACCENTS = {
 };
 
 export const DEFAULT_SYSTEM = 'Jesteś pomocnym asystentem. Odpowiadaj po polsku, zwięźle i konkretnie, używając Markdown, gdy poprawia to czytelność.';
-export const DEFAULT_SETTINGS = { accent: 'fiolet', target: 'app', haptics: true, name: '', perf: 'auto', system: DEFAULT_SYSTEM, enter: false };
+export const DEFAULT_SETTINGS = { accent: 'fiolet', target: 'app', dest: 'api', haptics: true, name: '', perf: 'auto', system: DEFAULT_SYSTEM, enter: false };
 export const settings = {
   get: () => ({ ...DEFAULT_SETTINGS, ...read(K.settings, {}) }),
   set: (patch) => write(K.settings, { ...settings.get(), ...patch })
@@ -60,7 +60,7 @@ export const draft = {
   set: (v) => localStorage.setItem(K.draft, v)
 };
 
-/** Kopia zapasowa – bez kluczy API (celowo) i bez obrazów. */
+/** Kopia zapasowa – bez kluczy API, sekretu mostu Grok Bota i obrazów. */
 export function exportAll(inbox, chats) {
   return JSON.stringify({ app: 'grok-companion', v: 2, settings: settings.get(), tiles: tiles.get(), prompts: prompts.get(),
     inbox: inbox.filter((i) => i.kind !== 'image'),

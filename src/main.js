@@ -1,6 +1,7 @@
 import './style.css';
 import { $, ACT, state, icon, buzz, applyAccent, applyPerf, stopDictation, parseHash, toast } from './core.js';
 import { listInbox, addInbox } from './idb.js';
+import { flushBotQueue } from './bot.js';
 import chatScreen from './screens/chat.js'; // pierwszy ekran – bez dodatkowego żądania
 
 /* Ekrany ładowane leniwie (osobne pliki JS) – szybszy pierwszy start. */
@@ -77,6 +78,16 @@ async function handleQueryShare() {
 applyAccent();
 applyPerf();
 handleQueryShare().finally(route);
+async function tryFlush() {
+  try {
+    const r = await flushBotQueue();
+    if (r.sent) { const { toast } = await import('./core.js'); toast(r.sent === 1 ? 'Wysłano 1 oczekującą wiadomość do Grok Bota' : `Wysłano ${r.sent} oczekujące wiadomości do Grok Bota`); }
+  } catch (e) { /* pokaż przy następnej okazji */ }
+}
+addEventListener('online', tryFlush);
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tryFlush(); });
+setTimeout(tryFlush, 800);
+
 
 // Service Worker (offline + share target). Rejestrowany po załadowaniu, żeby nie spowalniać startu.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
