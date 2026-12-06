@@ -1,6 +1,6 @@
 // Ekran „Firma”: stan wszystkich działów (dane z Workera GET /firma), odświeżany przy każdym otwarciu.
 import { $, esc, icon, ACT, toast, openSheet, ago, buzz } from '../core.js';
-import { read, write } from '../store.js';
+import { read, write, settings } from '../store.js';
 import { bot, sendToBot, inboxId, proxyBase, pending } from '../bot.js';
 import { pin } from '../providers.js';
 
@@ -12,6 +12,44 @@ let timer = null, ticker = null, onVis = null, busy = false;
 
 const list = () => (data?.departments || []);
 const stOf = (d) => STATE[d.state] || STATE.idle;
+const routines = () => (data?.routines?.items || []);
+const profileRows = () => (data?.profile?.rows || []);
+const LAST = { succeeded: ['ok', 'udane'], running: ['busy', 'w toku'], failed: ['attention', 'błąd'], '': ['idle', 'jeszcze nie było'] };
+
+// Następne uruchomienie liczone w telefonie z crona (np. „CRON_TZ=Europe/Berlin 0 10 * * *”), żeby nie starzało się.
+function nextFromCron(cron) {
+  const m = /(\d+) (\d+) \* \* (\S+)$/.exec(cron || ''); if (!m) return 0;
+  const min = +m[1], hr = +m[2], dw = m[3];
+  const okDay = (d) => dw === '*' || (dw === '1-5' ? d >= 1 && d <= 5 : dw.split(',').map(Number).includes(d));
+  for (let i = 0; i < 8; i++) {
+    const t = new Date(); t.setDate(t.getDate() + i); t.setHours(hr, min, 0, 0);
+    if (t.getTime() > Date.now() && okDay(t.getDay())) return t.getTime();
+  }
+  return 0;
+}
+const fmtWhen = (ts) => ts ? new Date(ts).toLocaleString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+function routineRow(r) {
+  const [k, lab] = r.state === 'paused' ? ['idle', 'wstrzymana'] : (LAST[r.last] || LAST['']);
+  const nx = r.state === 'paused' ? 0 : (nextFromCron(r.cron) || r.next);
+  return `<button class="rt glass ${k}" data-act="routine" data-id="${esc(r.id)}" aria-label="${esc(r.name)} – ${lab}">
+    <span class="d-dot ${k}"></span>
+    <span class="rt-m"><b>${esc(r.name)}</b><small>${esc(r.bot || '')} · ${esc(r.trigger || '')}</small>
+    <small class="rt-s">${r.state === 'paused' ? 'Wstrzymana' : 'Aktywna'} · ostatnio: ${lab}${r.lastAt ? ' (' + ago(r.lastAt) + ')' : ''}${nx ? ' · następnie ' + fmtWhen(nx) : ''}</small></span>
+    ${icon('chevron-right', 16)}</button>`;
+}
+function routinesSection() {
+  const l = routines(); if (!l.length && !data?.routines) return '';
+  const on = l.filter((r) => r.state !== 'paused').length;
+  return `<div class="sec-h"><h2>Rutyny</h2><span class="muted small">${on}/${l.length} aktywne</span></div>
+    <section class="rts">${l.length ? l.map(routineRow).join('') : '<p class="empty-s">Brak rutyn.</p>'}</section>
+    <p class="f-foot muted small">${data.routines.updated ? 'Stan rutyn z ' + ago(data.routines.updated) : ''} · <button class="link" data-act="routines-refresh">Poproś o świeży stan</button></p>`;
+}
+function profileSection() {
+  const rows = profileRows(); if (!rows.length) return '';
+  const groups = [...new Set(rows.map((r) => r.g || ''))];
+  return `<div class="sec-h"><h2>Profil</h2>${data.profile.updated ? `<span class="muted small">${ago(data.profile.updated)}</span>` : ''}</div>
+    <section class="pf glass">${groups.map((g) => `${g ? `<p class="pf-g">${esc(g)}</p>` : ''}<dl>${rows.filter((r) => (r.g || '') === g).map((r) => `<dt>${esc(r.k)}</dt><dd>${esc(r.v)}</dd>`).join('')}</dl>`).join('')}</section>`;
+}
 
 function summary() {
   const c = { ok: 0, busy: 0, attention: 0, idle: 0 };
@@ -49,7 +87,8 @@ function body() {
   const l = list();
   return `${banner()}${waitBar()}
     ${l.length ? `<div class="f-sum">${summary()}</div><section class="depts">${l.map(card).join('')}</section>` : (status === 'loading' ? `<div class="f-skel"><i></i><i></i><i></i><i></i></div>` : '')}
-    <p class="f-foot muted small">${data?.fetched ? 'Sprawdzono ' + ago(data.fetched) : ''}</p>`;
+    <p class="f-foot muted small">${data?.fetched ? 'Sprawdzono ' + ago(data.fetched) : ''}</p>
+    ${routinesSection()}${profileSection()}`;
 }
 function draw() { const el = $('#f-body'); if (el) el.innerHTML = body(); const b = $('#f-ref'); if (b) b.classList.toggle('spin', status === 'loading'); }
 
@@ -64,7 +103,12 @@ export async function refresh(force) {
     if (res.status === 403) { status = 'forbidden'; return; }
     if (!res.ok) { status = 'error'; return; }
     const j = await res.json();
-    if (Array.isArray(j.departments) && j.departments.length) { data = { updated: j.updated, departments: j.departments, fetched: Date.now() }; write(KC, data); }
+    if (Array.isArray(j.departments) && j.departments.length) {
+      data = { updated: j.updated, departments: j.departments, profile: j.profile || data?.profile, routines: j.routines || data?.routines, fetched: Date.now() }; write(KC, data);
+      // Imię do powitania z profilu firmy, jeśli w ustawieniach jeszcze puste.
+      const nick = (j.profile?.rows || []).find((r) => /^Imię \(na co dzień\)/.test(r.k))?.v;
+      if (nick && !settings.get().name) settings.set({ name: nick });
+    }
     else data = { ...(data || {}), departments: data?.departments || [], fetched: Date.now() };
     status = 'idle';
   } catch { status = navigator.onLine ? 'error' : 'offline'; }
@@ -90,7 +134,7 @@ const te = () => { const p = $('#f-ptr'); if (p) { p.style.height = ''; p.style.
 function mount() {
   refresh(true);
   clearInterval(timer); timer = setInterval(() => { if (document.visibilityState === 'visible') refresh(true); }, 60000);
-  clearInterval(ticker); ticker = setInterval(() => { document.querySelectorAll('.d-up[data-ts]').forEach((e) => { const t = +e.dataset.ts; if (t) e.textContent = ago(t); }); }, 30000);
+  clearInterval(ticker); ticker = setInterval(() => { draw(); document.querySelectorAll('.d-up[data-ts]').forEach((e) => { const t = +e.dataset.ts; if (t) e.textContent = ago(t); }); }, 30000);
   onVis = () => { if (document.visibilityState === 'visible') refresh(true); };
   document.addEventListener('visibilitychange', onVis); addEventListener('focus', onVis);
   addEventListener('gc:reply', draw); addEventListener('gc:pending', draw);
@@ -132,6 +176,26 @@ function deptSheet(d) {
     };
   });
 }
+function routineSheet(r) {
+  const [k, lab] = r.state === 'paused' ? ['idle', 'wstrzymana'] : (LAST[r.last] || LAST['']);
+  const nx = r.state === 'paused' ? 0 : (nextFromCron(r.cron) || r.next);
+  openSheet(`<div class="ds-h"><span class="d-em big">${icon('clock', 30)}</span><div><h2>${esc(r.name)}</h2><p class="muted small">${esc(r.bot || '')}</p></div></div>
+    <p class="ds-st"><span class="d-dot ${k}"></span><b>${r.state === 'paused' ? 'Wstrzymana' : 'Aktywna'}</b></p>
+    <ul class="ds-items">
+      <li>Kiedy: ${esc(r.trigger || '—')}</li>
+      <li>Ostatnie uruchomienie: ${lab}${r.lastAt ? ' · ' + fmtWhen(r.lastAt) : ''}</li>
+      ${nx ? `<li>Następne: ${fmtWhen(nx)}</li>` : ''}
+      ${r.stage ? `<li>Etap: ${esc(r.stage)}</li>` : ''}
+    </ul>
+    <label class="block">Polecenie dla tej rutyny<textarea id="rt-in" rows="3" placeholder="np. wstrzymaj do poniedziałku" aria-label="Polecenie"></textarea></label>
+    <div class="row end"><button class="chip" data-close>Zamknij</button><button class="chip primary" id="rt-go">${icon('send', 14)} Wyślij</button></div>`,
+  (sh, close) => {
+    $('#rt-go', sh).onclick = async () => {
+      const v = $('#rt-in', sh).value.trim(); if (!v) return toast('Napisz polecenie');
+      if (await send(`RUTYNA „${r.name}” (${r.bot}): ${v}`, 'Rutyna ' + r.name)) close();
+    };
+  });
+}
 function upgradeSheet() {
   openSheet(`<h2>Ulepsz aplikację</h2>
     <p class="muted small">Napisz, co ma być inaczej. Big Boss wdroży zmianę, a aplikacja zaktualizuje się sama przy następnym otwarciu.</p>
@@ -151,6 +215,8 @@ export default {
     'firma-refresh': () => { buzz(8); refresh(true); },
     dept(el) { const d = list().find((x) => x.id === el.dataset.id); if (d) deptSheet(d); },
     'firma-upgrade': () => upgradeSheet(),
+    routine(el) { const r = routines().find((x) => x.id === el.dataset.id); if (r) routineSheet(r); },
+    async 'routines-refresh'() { await send('ODŚWIEŻ RUTYNY I PROFIL: zaktualizuj w aplikacji stan wszystkich rutyn i dane profilu.', 'Odświeżenie rutyn'); },
     async 'firma-connect'() { await send('Rejestracja skrzynki aplikacji: odpowiedz jednym słowem „OK”.', 'Połączenie z firmą'); }
   }
 };

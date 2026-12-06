@@ -101,11 +101,26 @@ export default {
       let st;
       try { st = JSON.parse((await env.GC_INBOX.get('firma:state')) || 'null'); } catch { st = null; }
       if (!st || !Array.isArray(st.departments)) st = { updated: 0, departments: [] };
+      const hasExtra = b.profile !== undefined || b.routines !== undefined;
+      // Profil Ziutka: lista krótkich par etykieta/wartość (bez haseł, kart, adresów).
+      if (b.profile !== undefined) {
+        const rows = Array.isArray(b.profile?.rows) ? b.profile.rows : [];
+        st.profile = { rows: rows.slice(0, 30).map((r) => ({ k: clip(r?.k, 40), v: clip(r?.v, 200), g: clip(r?.g, 30) })).filter((r) => r.k), updated: now };
+      }
+      // Rutyny wszystkich botów: nazwa, bot, stan, harmonogram, ostatnie uruchomienie, etap.
+      if (b.routines !== undefined) {
+        const rs = Array.isArray(b.routines?.items) ? b.routines.items : [];
+        st.routines = { items: rs.slice(0, 40).map((r) => ({
+          id: clip(r?.id, 60), name: clip(r?.name, 100), bot: clip(r?.bot, 60), state: r?.state === 'paused' ? 'paused' : 'enabled',
+          trigger: clip(r?.trigger, 160), cron: clip(r?.cron, 80), last: clip(r?.last, 20), lastAt: Number(r?.lastAt) > 0 ? Math.floor(Number(r.lastAt)) : 0,
+          stage: clip(r?.stage, 200), next: Number(r?.next) > 0 ? Math.floor(Number(r.next)) : 0
+        })).filter((r) => r.name), updated: now };
+      }
       if (Array.isArray(b.departments)) {
         if (b.departments.some((d) => !d || !ID_RE.test(String(d.id || '')))) return json({ error: 'bad department id' }, 400);
         const old = new Map(st.departments.map((d) => [d.id, d]));
         st.departments = b.departments.map((d) => clean(d, old.get(d.id) || { state: 'idle', items: [] }));
-      } else {
+      } else if (b.department || !hasExtra) {
         const d = b.department || b;
         if (!d || !ID_RE.test(String(d.id || ''))) return json({ error: 'bad department id' }, 400);
         const i = st.departments.findIndex((x) => x.id === d.id);
