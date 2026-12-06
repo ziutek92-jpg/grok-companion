@@ -10,7 +10,7 @@ const KB = 'gc.bot';
 const KQ = 'gc.bot.queue';
 
 export const bot = {
-  get: () => ({ url: DEFAULT_BOT_URL, secret: null, proxy: '', ...read(KB, {}) }),
+  get: () => ({ url: DEFAULT_BOT_URL, secret: null, proxy: 'https://gc-proxy.ziutek92.workers.dev', ...read(KB, {}) }),
   set: (p) => write(KB, { ...bot.get(), ...p }),
   ready: () => !!bot.get().secret
 };
