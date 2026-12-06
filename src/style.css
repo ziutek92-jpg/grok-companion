@@ -286,3 +286,8 @@ body[data-screen=chat] #app { padding-top: 0; padding-bottom: calc(230px + var(-
 
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 @media (min-width: 700px) { body { font-size: 17px; } }
+
+.bridge-note.wait { align-items: center; border-style: solid; border-color: rgba(139,92,246,.45); animation: gcpulse 2.4s ease-in-out infinite; }
+.bridge-note.wait .typing { margin: 0; padding: 0; }
+@keyframes gcpulse { 50% { box-shadow: 0 0 0 4px rgba(139,92,246,.12); } }
+@media (prefers-reduced-motion: reduce) { .bridge-note.wait { animation: none; } }

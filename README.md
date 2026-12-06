@@ -88,3 +88,13 @@ Rozważone i pominięte: Lucide (ISC), highlight.js / shiki (rozmiar), idb-keyva
 ## Licencja
 
 [MIT](LICENSE) © 2026 Ziutek Diude
+
+
+## Odpowiedzi Grok Bota w aplikacji
+
+Worker (`proxy/cloudflare-worker.js`) ma skrzynkę odpowiedzi w KV (`GC_INBOX`, wiązanie w `wrangler.toml`):
+
+- `POST /reply` – nagłówek `Authorization: Bearer <REPLY_TOKEN>` (sekret Workera), JSON `{inbox, id, text, ts?}`.
+- `GET /inbox/<inbox>?since=<ts>` – lista odpowiedzi nowszych niż `since` (identyfikator skrzynki to nieodgadywalny „capability”).
+
+Aplikacja do każdej wiadomości dla bota dodaje `inbox`, `id`, `sent_at` i `reply_url`, a odpowiedzi odbiera cyklicznym odpytywaniem.

@@ -22,6 +22,15 @@ const ALLOW_TARGET = [
   /^https:\/\/api\.x\.ai\/v1(?:\/chat\/completions|\/models)?$/i
 ];
 
+const INBOX_RE = /^[A-Za-z0-9_-]{20,128}$/;
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+function safeEq(a, b) {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
 export default {
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || '';
@@ -34,6 +43,48 @@ export default {
     };
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     if (origin && origin !== allowed) return new Response('Forbidden', { status: 403, headers: cors });
+
+    const url0 = new URL(req.url);
+    const p0 = url0.pathname;
+    const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra } });
+
+    // --- Skrzynka odpowiedzi Grok Bota (KV GC_INBOX) ---
+    if (p0 === '/reply') {
+      if (req.method !== 'POST') return json({ error: 'method' }, 405);
+      const auth = req.headers.get('Authorization') || '';
+      const tok = env.REPLY_TOKEN || '';
+      if (!tok || !safeEq(auth, 'Bearer ' + tok)) return json({ error: 'unauthorized' }, 401);
+      let b;
+      try { b = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+      const inbox = String(b.inbox || ''), id = String(b.id || ''), text = String(b.text ?? '');
+      if (!INBOX_RE.test(inbox)) return json({ error: 'bad inbox' }, 400);
+      if (!ID_RE.test(id)) return json({ error: 'bad id' }, 400);
+      if (!text.trim()) return json({ error: 'empty text' }, 400);
+      let ts = Number(b.ts);
+      if (!Number.isFinite(ts) || ts <= 0) ts = Date.now();
+      ts = Math.floor(ts);
+      const key = 'inbox:' + inbox + ':' + String(ts).padStart(13, '0') + '-' + id;
+      await env.GC_INBOX.put(key, JSON.stringify({ id, text: text.slice(0, 50000), ts }), { expirationTtl: 7 * 24 * 3600 });
+      // „head” = najnowszy ts w skrzynce; GET sprawdza go tanim odczytem zamiast list() (limit list na darmowym planie).
+      const hk = 'head:' + inbox;
+      const cur = Number(await env.GC_INBOX.get(hk)) || 0;
+      if (ts > cur) await env.GC_INBOX.put(hk, String(ts), { expirationTtl: 7 * 24 * 3600 });
+      return json({ ok: true, key: key.slice(-40), ts });
+    }
+    if (p0.startsWith('/inbox/')) {
+      if (req.method !== 'GET') return json({ error: 'method' }, 405);
+      const inbox = decodeURIComponent(p0.slice(7));
+      if (!INBOX_RE.test(inbox)) return json({ error: 'bad inbox' }, 400);
+      const since = Math.max(0, Math.floor(Number(url0.searchParams.get('since')) || 0));
+      const head = Number(await env.GC_INBOX.get('head:' + inbox)) || 0;
+      if (head <= since) return json({ replies: [], now: Date.now() });
+      const prefix = 'inbox:' + inbox + ':';
+      const list = await env.GC_INBOX.list({ prefix, limit: 200 });
+      const keys = list.keys.filter((k) => Number(k.name.slice(prefix.length, prefix.length + 13)) > since).slice(0, 50);
+      const vals = await Promise.all(keys.map((k) => env.GC_INBOX.get(k.name, { cacheTtl: 60 })));
+      const replies = vals.map((v) => { try { return JSON.parse(v); } catch { return null; } }).filter(Boolean).sort((a, c) => a.ts - c.ts);
+      return json({ replies, now: Date.now() });
+    }
 
     const targetHdr = req.headers.get('X-GC-Target') || '';
     let dest = '';

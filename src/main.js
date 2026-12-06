@@ -2,6 +2,7 @@ import './style.css';
 import { $, ACT, state, icon, buzz, applyAccent, applyPerf, stopDictation, parseHash, toast } from './core.js';
 import { listInbox, addInbox } from './idb.js';
 import { flushBotQueue } from './bot.js';
+import { startReplies } from './replies.js';
 import chatScreen from './screens/chat.js'; // pierwszy ekran – bez dodatkowego żądania
 
 /* Ekrany ładowane leniwie (osobne pliki JS) – szybszy pierwszy start. */
@@ -87,6 +88,7 @@ async function tryFlush() {
 addEventListener('online', tryFlush);
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tryFlush(); });
 setTimeout(tryFlush, 800);
+startReplies();
 
 
 // Service Worker (offline + share target). Rejestrowany po załadowaniu, żeby nie spowalniać startu.
