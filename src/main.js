@@ -7,6 +7,7 @@ import chatScreen from './screens/chat.js'; // pierwszy ekran – bez dodatkoweg
 
 /* Ekrany ładowane leniwie (osobne pliki JS) – szybszy pierwszy start. */
 const ROUTES = {
+  firma: { title: 'Firma', ic: 'home', load: () => import('./screens/firma.js') },
   '': { title: 'Czat', ic: 'message-square', load: async () => ({ default: chatScreen }) },
   home: { title: 'Skróty', ic: 'grid', load: () => import('./screens/home.js') },
   prompts: { title: 'Prompty', ic: 'bookmark', load: () => import('./screens/prompts.js') },
@@ -76,6 +77,8 @@ async function handleQueryShare() {
   history.replaceState(null, '', location.pathname + '#/inbox?shared=1');
 }
 
+// Zimny start (bez hasha) → ekran Firma, żeby od razu widać było aktualny stan.
+if (!location.hash || location.hash === '#/' || location.hash === '#') history.replaceState(null, '', location.pathname + location.search + '#/firma');
 applyAccent();
 applyPerf();
 handleQueryShare().finally(route);
@@ -93,7 +96,24 @@ startReplies();
 
 // Service Worker (offline + share target). Rejestrowany po załadowaniu, żeby nie spowalniać startu.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  addEventListener('load', () => navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js', { scope: import.meta.env.BASE_URL }).catch(() => {}));
+  const hadController = !!navigator.serviceWorker.controller;
+  addEventListener('load', () => navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js', { scope: import.meta.env.BASE_URL, updateViaCache: 'none' }).then((reg) => {
+    const check = () => reg.update().catch(() => {});
+    addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    addEventListener('focus', check);
+    setInterval(() => { if (document.visibilityState === 'visible') check(); }, 10 * 60 * 1000);
+  }).catch(() => {}));
+  // Nowy Service Worker przejął kontrolę → jednorazowe przeładowanie (o ile nic nie jest właśnie pisane).
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    const typing = [...document.querySelectorAll('textarea,input')].some((e) => e.value && e.type !== 'hidden' && e.id !== 'q');
+    localStorage.setItem('gc.updated', APP_VERSION);
+    if (typing) { toast('Jest nowa wersja aplikacji – odśwież, gdy skończysz pisać'); return; }
+    location.reload();
+  });
+  if (localStorage.getItem('gc.updated')) { const v = localStorage.getItem('gc.updated'); localStorage.removeItem('gc.updated'); setTimeout(() => toast('Zaktualizowano aplikację · ' + v), 900); }
 }
 // Po starcie, w wolnej chwili, dociągnij pozostałe ekrany (natychmiastowe przełączanie zakładek).
 (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => Object.keys(ROUTES).forEach((k) => ROUTES[k].load()), { timeout: 4000 });

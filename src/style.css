@@ -291,3 +291,52 @@ body[data-screen=chat] #app { padding-top: 0; padding-bottom: calc(230px + var(-
 .bridge-note.wait .typing { margin: 0; padding: 0; }
 @keyframes gcpulse { 50% { box-shadow: 0 0 0 4px rgba(139,92,246,.12); } }
 @media (prefers-reduced-motion: reduce) { .bridge-note.wait { animation: none; } }
+
+/* Firma */
+.f-btns { display: flex; gap: 8px; }
+#f-ref.spin svg { animation: gcspin 1s linear infinite; }
+@keyframes gcspin { to { transform: rotate(360deg); } }
+.f-ptr { height: 0; overflow: hidden; opacity: 0; display: grid; place-items: center; color: var(--mute); transition: height .15s; }
+.f-sum { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 2px 14px; }
+.sm { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 99px; background: var(--glass); border: 1px solid var(--glass-b); }
+.sm i, .d-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: #6b7280; flex: none; }
+.sm.ok i, .d-dot.ok { background: #34d399; box-shadow: 0 0 10px #34d39988; }
+.sm.busy i, .d-dot.busy { background: #60a5fa; box-shadow: 0 0 10px #60a5fa99; animation: gcpulse2 1.4s ease-in-out infinite; }
+.sm.attention i, .d-dot.attention { background: #fbbf24; box-shadow: 0 0 12px #fbbf24aa; }
+.sm.idle i, .d-dot.idle { background: #6b7280; }
+@keyframes gcpulse2 { 50% { opacity: .35; } }
+.depts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dept { text-align: left; padding: 14px; display: flex; flex-direction: column; gap: 4px; min-height: 150px; position: relative; overflow: hidden; transition: transform .15s; }
+.dept:active { transform: scale(.97); }
+.dept.attention { border-color: rgba(251, 191, 36, .55); background: linear-gradient(160deg, rgba(251, 191, 36, .12), var(--glass)); }
+.dept.busy { border-color: rgba(96, 165, 250, .45); }
+.dept.ok { border-color: rgba(52, 211, 153, .3); }
+.d-top { display: flex; justify-content: space-between; align-items: center; }
+.d-em { font-size: 26px; line-height: 1; } .d-em.big { font-size: 38px; }
+.d-name { font-size: 15px; font-weight: 750; letter-spacing: -.01em; margin-top: 4px; }
+.d-role { font-size: 11.5px; color: var(--mute); line-height: 1.3; }
+.d-status { font-size: 13px; line-height: 1.4; margin: 6px 0 0; color: #e4e4f2; overflow-wrap: anywhere; }
+.d-items { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.d-items li { font-size: 11.5px; padding: 4px 8px; border-radius: 10px; background: rgba(255, 255, 255, .07); overflow-wrap: anywhere; }
+.d-items li.more { color: var(--mute); background: none; padding: 0 2px; }
+.d-up { margin-top: auto; padding-top: 8px; color: var(--mute); font-size: 11px; }
+.f-banner { padding: 14px 16px; margin-bottom: 14px; border-color: rgba(139, 92, 246, .5); }
+.f-banner.warn { border-color: rgba(251, 191, 36, .4); }
+.f-banner p { color: var(--mute); font-size: 13px; margin: 6px 0 10px; }
+.f-banner.warn p { margin-bottom: 0; }
+.f-wait { display: flex; gap: 10px; align-items: center; margin: 0 2px 12px; color: var(--mute); font-size: 13px; }
+.f-wait .typing { padding: 0; }
+.f-foot { text-align: center; margin: 14px 0 6px; }
+.f-skel { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.f-skel i { height: 150px; border-radius: var(--r); background: var(--glass); animation: gcpulse2 1.2s ease-in-out infinite; }
+.upgrade { display: flex; gap: 14px; align-items: center; width: 100%; text-align: left; padding: 16px; margin-top: 18px; border-color: rgba(139, 92, 246, .5); }
+.upgrade small { display: block; color: var(--mute); font-size: 12px; margin-top: 2px; }
+.ds-h { display: flex; gap: 14px; align-items: center; }
+.ds-st { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--mute); font-size: 13px; }
+.ds-st b { color: var(--ink); }
+.ds-t { margin: 0; font-size: 15px; line-height: 1.5; }
+.ds-items { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .sm.busy i, .d-dot.busy, .f-skel i { animation: none; } }
+@media (max-width: 400px) { .tab .tl { font-size: 10px; } }
+.sheet label.block { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--mute); }
+.sheet textarea { width: 100%; background: rgba(0,0,0,.3); border: 1px solid var(--glass-b); border-radius: 14px; padding: 12px 14px; outline: 0; font-size: 16px; color: var(--ink); resize: vertical; }

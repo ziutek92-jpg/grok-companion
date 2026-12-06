@@ -71,6 +71,51 @@ export default {
       if (ts > cur) await env.GC_INBOX.put(hk, String(ts), { expirationTtl: 7 * 24 * 3600 });
       return json({ ok: true, key: key.slice(-40), ts });
     }
+    if (p0 === '/firma') {
+      const STATES = ['ok', 'busy', 'attention', 'idle'];
+      const clip = (v, n) => String(v ?? '').slice(0, n);
+      if (req.method === 'GET') {
+        const inbox = url0.searchParams.get('inbox') || '';
+        if (!INBOX_RE.test(inbox) || !(await env.GC_INBOX.get('head:' + inbox))) return json({ error: 'forbidden' }, 403);
+        const raw = await env.GC_INBOX.get('firma:state');
+        return new Response(raw || JSON.stringify({ updated: 0, departments: [] }), { headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      }
+      if (req.method !== 'POST') return json({ error: 'method' }, 405);
+      const auth = req.headers.get('Authorization') || '';
+      if (!env.REPLY_TOKEN || !safeEq(auth, 'Bearer ' + env.REPLY_TOKEN)) return json({ error: 'unauthorized' }, 401);
+      let b;
+      try { b = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+      const now = Date.now();
+      const clean = (d, prev = {}) => {
+        const o = { ...prev };
+        if (d.name !== undefined) o.name = clip(d.name, 60);
+        if (d.emoji !== undefined) o.emoji = clip(d.emoji, 8);
+        if (d.role !== undefined) o.role = clip(d.role, 120);
+        if (d.status !== undefined) o.status = clip(d.status, 300);
+        if (d.state !== undefined && STATES.includes(d.state)) o.state = d.state;
+        if (Array.isArray(d.items)) o.items = d.items.slice(0, 8).map((x) => clip(x, 140));
+        o.id = clip(d.id || prev.id, 40);
+        o.updated = Number(d.updated) > 0 ? Math.floor(Number(d.updated)) : now;
+        return o;
+      };
+      let st;
+      try { st = JSON.parse((await env.GC_INBOX.get('firma:state')) || 'null'); } catch { st = null; }
+      if (!st || !Array.isArray(st.departments)) st = { updated: 0, departments: [] };
+      if (Array.isArray(b.departments)) {
+        if (b.departments.some((d) => !d || !ID_RE.test(String(d.id || '')))) return json({ error: 'bad department id' }, 400);
+        const old = new Map(st.departments.map((d) => [d.id, d]));
+        st.departments = b.departments.map((d) => clean(d, old.get(d.id) || { state: 'idle', items: [] }));
+      } else {
+        const d = b.department || b;
+        if (!d || !ID_RE.test(String(d.id || ''))) return json({ error: 'bad department id' }, 400);
+        const i = st.departments.findIndex((x) => x.id === d.id);
+        if (i >= 0) st.departments[i] = clean(d, st.departments[i]);
+        else st.departments.push(clean(d, { state: 'idle', items: [], name: d.id }));
+      }
+      st.updated = now;
+      await env.GC_INBOX.put('firma:state', JSON.stringify(st));
+      return json({ ok: true, updated: now, departments: st.departments.length });
+    }
     if (p0.startsWith('/inbox/')) {
       if (req.method !== 'GET') return json({ error: 'method' }, 405);
       const inbox = decodeURIComponent(p0.slice(7));

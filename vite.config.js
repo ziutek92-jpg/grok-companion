@@ -1,5 +1,11 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+const sha = (() => { try { return execSync('git rev-parse --short HEAD').toString().trim(); } catch { return 'dev'; } })();
+const ver = JSON.parse(readFileSync(new URL('./package.json', import.meta.url))).version;
+const APP_VERSION = `v${ver} · ${sha} · ${new Date().toISOString().slice(0, 10)}`;
 
 const base = process.env.BASE_PATH || '/grok-companion/';
 
@@ -20,6 +26,7 @@ const inlineCss = () => ({
 
 export default defineConfig({
   base,
+  define: { APP_VERSION: JSON.stringify(APP_VERSION) },
   build: { target: 'es2020' },
   plugins: [
     inlineCss(),

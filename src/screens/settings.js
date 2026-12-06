@@ -130,7 +130,7 @@ function render() {
       : `<p class="hint">Brak dostawcy. Dodaj klucz API xAI, aby rozmawiać z modelami Grok bezpośrednio w aplikacji.</p>`}
     <p class="hint">To czat z <b>modelami Grok przez API xAI</b> (lub innym dostawcą) – nie z asystentem Grok Bot.</p></section>
   <section class="card glass" id="grokbot"><h3>Grok Bot (most)</h3>
-    <p class="hint">Wysyła treść do Twojej rutyny Grok Bota. <b>Odpowiedź pojawi się w czacie Grok Bota</b> (z powiadomieniem), nie w tej aplikacji. Adres i sekret skopiujesz z panelu rutyny. Sekret zostaje tylko na telefonie, jest objęty PIN-em i nie trafia do kopii zapasowej.</p>
+    <p class="hint">Wysyła treść do Twojej rutyny Grok Bota. <b>Odpowiedź wróci do tej aplikacji</b> (do czatu, z powiadomieniem), o ile rutyna odpowiada przez Workera. Adres i sekret skopiujesz z panelu rutyny. Sekret zostaje tylko na telefonie, jest objęty PIN-em i nie trafia do kopii zapasowej.</p>
     <label class="block">Adres webhooka<input id="bot-url" value="${esc(bot.get().url || DEFAULT_BOT_URL)}" inputmode="url" autocapitalize="off" spellcheck="false" aria-label="Adres webhooka" /></label>
     <label class="block">Sekret (Bearer)<div class="pw"><input id="bot-sec" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${bot.get().secret ? esc(maskKey({ key: bot.get().secret })) + ' (zostaw puste, by nie zmieniać)' : 'wklej sekret rutyny'}" aria-label="Sekret webhooka" />
       <button type="button" class="round" data-act="bot-eye" aria-label="Pokaż sekret">${icon('eye', 18)}</button></div></label>
@@ -164,7 +164,9 @@ function render() {
     <input type="file" id="imp" accept="application/json" hidden /></section>
   <section class="card glass about"><h3>O aplikacji</h3>
     <p class="hint">Grok Companion v2.0 · licencja MIT. Niezależny projekt – nie jest oficjalną aplikacją xAI. Zbudowano z Vite, vite-plugin-pwa, Workbox, marked, DOMPurify i ikon Feather.</p>
-    <a class="link" href="https://github.com/ziutek92-jpg/grok-companion" target="_blank" rel="noopener">Kod źródłowy na GitHubie</a></section>`;
+    <a class="link" href="https://github.com/ziutek92-jpg/grok-companion" target="_blank" rel="noopener">Kod źródłowy na GitHubie</a>
+    <p class="hint">Wersja: <b>${esc(APP_VERSION)}</b></p>
+    <div class="row"><button class="chip" data-act="check-update">${icon('refresh-cw', 14)} Sprawdź aktualizację</button></div></section>`;
 }
 function mount(q) {
   $('#nm').oninput = (e) => settings.set({ name: e.target.value });
@@ -212,6 +214,14 @@ export default {
       rerender();
     },
     'pin-lock'() { pin.lock(); toast('Zablokowano'); rerender(); },
+    async 'check-update'() {
+      try {
+        const reg = await navigator.serviceWorker?.getRegistration();
+        if (!reg) return toast('Aktualizacje działają po zainstalowaniu aplikacji');
+        toast('Sprawdzam…'); await reg.update();
+        setTimeout(() => toast(reg.installing || reg.waiting ? 'Pobieram nową wersję…' : 'Masz najnowszą wersję'), 1200);
+      } catch { toast('Nie udało się sprawdzić'); }
+    },
     'sys-reset'() { settings.set({ system: DEFAULT_SYSTEM }); rerender(); },
     'enter-toggle'() { settings.set({ enter: !settings.get().enter }); rerender(); },
     accent(el) { settings.set({ accent: el.dataset.k }); applyAccent(); rerender(); },

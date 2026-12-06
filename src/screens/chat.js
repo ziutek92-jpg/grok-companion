@@ -332,6 +332,7 @@ export async function deliverBotReply(r) {
   else if (document.body.dataset.screen === 'chat' && !isStreaming()) { /* inny czat otwarty – zobaczysz w historii */ }
   if (!mem && chat && chat.id === target.id) chat.messages = msgs;
   buzz(15);
+  window.dispatchEvent(new Event('gc:reply'));
   if (document.visibilityState === 'visible') toast('Odpowiedź Grok Bota'); else notifyReply(r.text);
 }
 
